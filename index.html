@@ -1,0 +1,2143 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIGAP Jantung - Digital Emergency Pathway</title>
+
+    <!-- Konfigurasi PWA (Android & iOS) -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#0F294A">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SIGAP Jantung">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        cardio: {
+                            red: '#D91E36',
+                            redDark: '#B01428',
+                            redLight: '#FFF0F2',
+                            navy: '#0F294A',
+                            navyLight: '#1E4375',
+                            teal: '#0D9488',
+                            urgent: '#F59E0B',
+                            safe: '#10B981'
+                        }
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'radar': 'radarPing 2.2s cubic-bezier(0, 0, 0.2, 1) infinite'
+                    },
+                    keyframes: {
+                        radarPing: {
+                            '0%': { transform: 'scale(0.95)', opacity: '0.8' },
+                            '75%, 100%': { transform: 'scale(1.45)', opacity: '0' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar untuk bingkai smartphone */
+        .phone-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .phone-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .phone-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        .phone-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-200 min-h-screen flex flex-col items-center justify-center p-2 sm:p-5 font-sans text-slate-800 select-none">
+
+    <!-- Info Bar Atas (Konteks Desktop/Preview) -->
+    <div class="hidden md:flex items-center justify-between w-full max-w-[420px] mb-2.5 px-2 text-xs text-slate-600">
+        <span class="font-semibold flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+            Prototipe Mobile SIGAP Jantung
+        </span>
+        <div class="flex items-center gap-3">
+            <button onclick="openStorageModal()" class="text-cardio-navy hover:underline font-semibold flex items-center gap-1">
+                <i class="fa-solid fa-database"></i> Data Tersimpan
+            </button>
+            <button onclick="resetSessionOnly()" class="text-slate-600 hover:underline font-medium flex items-center gap-1">
+                <i class="fa-solid fa-rotate-right"></i> Ke Login
+            </button>
+        </div>
+    </div>
+
+    <!-- Bingkai Smartphone Modern -->
+    <div class="relative w-full max-w-[420px] h-[850px] max-h-[95vh] bg-white rounded-[2.75rem] shadow-[0_25px_70px_-15px_rgba(15,41,74,0.38)] border-[10px] border-slate-900 flex flex-col overflow-hidden">
+        
+        <!-- Status Bar Smartphone -->
+        <div class="bg-white px-6 pt-2.5 pb-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-700 z-30 shrink-0">
+            <span id="phone-clock">09:25</span>
+            <!-- Dynamic Island / Notch -->
+            <div class="w-24 h-5 bg-slate-900 rounded-full flex items-center justify-end px-2">
+                <div class="w-2 h-2 rounded-full bg-slate-700 border border-slate-600"></div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <i class="fa-solid fa-signal text-[10px]"></i>
+                <i class="fa-solid fa-wifi text-[10px]"></i>
+                <i class="fa-solid fa-battery-full text-xs text-emerald-600"></i>
+            </div>
+        </div>
+
+        <!-- Toast / Notification Box (Pengganti alert) -->
+        <div id="toast-box" class="hidden absolute top-12 left-4 right-4 z-50 bg-slate-900/95 text-white px-4 py-3 rounded-2xl shadow-xl text-xs flex items-center gap-3 transition-all duration-300 border border-slate-700">
+            <i id="toast-icon" class="fa-solid fa-circle-info text-sky-400 text-base shrink-0"></i>
+            <span id="toast-msg" class="flex-1 leading-snug">Notifikasi sistem</span>
+        </div>
+
+        <!-- =====================================================================
+             VIEW 1: HALAMAN LOGIN, LOGO INOVATIF & MODE EMERGENCY BYPASS
+             ===================================================================== -->
+        <div id="view-login" class="flex-1 flex flex-col overflow-y-auto phone-scroll px-5 pt-3 pb-5 bg-gradient-to-b from-slate-50 via-white to-slate-50">
+            
+            <!-- Tombol Cepat Emergency Bypass (Selalu Terlihat & Menonjol di Atas) -->
+            <div class="mb-4">
+                <button onclick="activateEmergencyBypass()" class="w-full relative overflow-hidden group bg-gradient-to-r from-cardio-red via-rose-600 to-red-700 hover:from-red-700 hover:to-rose-800 text-white p-3.5 rounded-2xl shadow-lg shadow-red-500/30 transition-all active:scale-[0.98] border border-red-400/40">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3 text-left">
+                            <div class="w-11 h-11 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0 animate-pulse-fast">
+                                <i class="fa-solid fa-truck-medical text-xl text-white"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wider bg-white text-cardio-red px-1.5 py-0.5 rounded">Akses Cepat</span>
+                                    <span class="text-[11px] text-red-100 font-medium">Tanpa Login</span>
+                                </div>
+                                <p class="font-extrabold text-sm tracking-tight mt-0.5">MODE EMERGENCY BYPASS</p>
+                                <p class="text-[10px] text-red-100 leading-tight">Klik jika mengalami gejala darurat sekarang</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-white/80 group-hover:translate-x-1 transition-transform"></i>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Logo Inovatif & Ciri Khas SIGAP Jantung -->
+            <div class="flex flex-col items-center text-center my-2">
+                <div class="relative w-24 h-24 flex items-center justify-center mb-2">
+                    <!-- Gelombang Radar Sinyal Darurat -->
+                    <span class="absolute inset-2 rounded-full border-2 border-cardio-red/30 animate-radar"></span>
+                    <span class="absolute inset-0 rounded-full border border-sky-400/30 animate-pulse"></span>
+                    
+                    <!-- Emblem Logo Kustom SVG: Perisai + Jantung Gradien + Kilat EKG + Sinyal -->
+                    <svg class="w-22 h-22 drop-shadow-md" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="shieldGrad" x1="15" y1="10" x2="85" y2="90" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#0F294A"/>
+                                <stop offset="100%" stop-color="#1E4375"/>
+                            </linearGradient>
+                            <linearGradient id="heartGrad" x1="25" y1="25" x2="75" y2="75" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#FF3B5C"/>
+                                <stop offset="100%" stop-color="#C8102E"/>
+                            </linearGradient>
+                        </defs>
+                        <!-- Perisai Perlindungan Klinis -->
+                        <path d="M50 8L84 22V48C84 70.5 69.5 87.5 50 94C30.5 87.5 16 70.5 16 48V22L50 8Z" fill="url(#shieldGrad)" stroke="#E2E8F0" stroke-width="2.5"/>
+                        <!-- Bentuk Jantung Anatomis Modern -->
+                        <path d="M50 75C50 75 27 60.5 27 43.5C27 36.2 32.8 30.5 40 30.5C44.4 30.5 48.3 32.7 50 36.1C51.7 32.7 55.6 30.5 60 30.5C67.2 30.5 73 36.2 73 43.5C73 60.5 50 75 50 75Z" fill="url(#heartGrad)"/>
+                        <!-- Gelombang EKG Berbentuk Kilat Kecepatan (SIGAP) -->
+                        <path d="M23 50H36L41 38L48 63L55 34L60 50H77" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <!-- Titik Sinyal Digital di Kanan Atas Perisai -->
+                        <circle cx="77" cy="23" r="8" fill="#10B981" stroke="#FFFFFF" stroke-width="2"/>
+                        <path d="M74 23H80M77 20V26" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <h1 class="text-2xl font-black tracking-tight text-cardio-navy">
+                        SIGAP <span class="text-cardio-red">Jantung</span>
+                    </h1>
+                </div>
+                <p class="text-[11px] font-semibold text-slate-500 mt-0.5 tracking-wide">
+                    Kenali Gejalanya • Ambil Keputusan • Dapatkan Pertolongan
+                </p>
+            </div>
+
+            <!-- Form Login Pengguna -->
+            <div class="bg-white rounded-3xl border border-slate-200/90 shadow-sm mt-2 p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h2 class="text-sm font-bold text-cardio-navy">Masuk Akun Pengguna</h2>
+                        <p class="text-[11px] text-slate-500">Akses profil medis & kontak darurat Anda</p>
+                    </div>
+                    <button type="button" onclick="openStorageModal()" class="text-[11px] font-bold text-cardio-navy bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition" title="Lihat Akun & Riwayat Tersimpan">
+                        <i class="fa-solid fa-clock-rotate-left text-cardio-red"></i>
+                        <span>Riwayat</span>
+                    </button>
+                </div>
+
+                <form onsubmit="handleLogin(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ID Pengguna (Nomor HP)</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                                <i class="fa-solid fa-phone text-xs"></i>
+                            </span>
+                            <input type="tel" id="login-phone" placeholder="0812xxxx" value="081234567890"
+                                class="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-cardio-navy/20 focus:border-cardio-navy transition">
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="block text-xs font-semibold text-slate-700">Kata Sandi</label>
+                            <button type="button" onclick="showToast('Kode OTP pemulihan dikirim ke Nomor HP terdaftar.')" class="text-[11px] text-cardio-navy hover:underline font-medium">Lupa sandi?</button>
+                        </div>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                                <i class="fa-solid fa-lock text-xs"></i>
+                            </span>
+                            <input type="password" id="login-password" placeholder="Masukkan kata sandi" value="sigap123"
+                                class="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-cardio-navy/20 focus:border-cardio-navy transition">
+                            <button type="button" onclick="togglePasswordVisibility('login-password', 'eye-icon-login')" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+                                <i id="eye-icon-login" class="fa-solid fa-eye text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-cardio-navy hover:bg-cardio-navyLight text-white font-bold py-3 rounded-xl text-sm shadow-md shadow-blue-950/20 transition active:scale-[0.98] flex items-center justify-center gap-2 mt-1">
+                        <span>Masuk</span>
+                        <i class="fa-solid fa-arrow-right-to-bracket text-xs"></i>
+                    </button>
+                </form>
+
+                <!-- Opsi Buat Akun Baru -->
+                <div class="mt-3.5 pt-3 border-t border-slate-100 text-center">
+                    <p class="text-xs text-slate-600">
+                        Belum memiliki akun?
+                        <button type="button" onclick="openRegistrationView()" class="text-cardio-red font-bold hover:underline ml-1">
+                            Buat Akun Baru
+                        </button>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Safety & Governance Mini Badge -->
+            <div class="mt-auto pt-3 text-center">
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] text-slate-500">
+                    <i class="fa-solid fa-shield-halved text-cardio-teal"></i>
+                    <span>Penyimpanan Lokal Aman • Validasi Tenaga Kesehatan</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             VIEW 2: HALAMAN BUAT AKUN / PERSONAL HEALTH PROFILE
+             ===================================================================== -->
+        <div id="view-register" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50">
+            <!-- Header Registrasi -->
+            <div class="bg-cardio-navy text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3">
+                    <button type="button" onclick="switchView('view-login')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition">
+                        <i class="fa-solid fa-arrow-left text-xs"></i>
+                    </button>
+                    <div>
+                        <h2 class="font-bold text-sm">Personal Health Profile</h2>
+                        <p class="text-[11px] text-blue-200">Registrasi Akun & Data Darurat</p>
+                    </div>
+                </div>
+                <button type="button" onclick="autofillRegistration()" class="text-[10px] font-bold bg-amber-400 text-slate-900 px-2.5 py-1.5 rounded-lg hover:bg-amber-300 transition shadow-sm">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Isi Contoh Data
+                </button>
+            </div>
+
+            <!-- Form Registrasi Scrollable -->
+            <form onsubmit="handleRegister(event)" class="flex-1 overflow-y-auto phone-scroll p-4 space-y-3.5">
+                
+                <!-- 1. Data Identitas -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                    <div class="flex items-center gap-2 text-cardio-navy font-bold text-xs border-b border-slate-100 pb-2">
+                        <i class="fa-solid fa-id-card text-cardio-red"></i>
+                        <span>1. Data Identitas & Akun</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Lengkap *</label>
+                        <input type="text" id="reg-name" required placeholder="Contoh: Budi Santoso"
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-cardio-navy">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal Lahir *</label>
+                            <input type="date" id="reg-dob" required
+                                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-cardio-navy">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jenis Kelamin *</label>
+                            <select id="reg-gender" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-cardio-navy">
+                                <option value="Laki-laki">Laki-laki</option>
+                                <option value="Perempuan">Perempuan</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">NIK <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                        <input type="text" id="reg-nik" maxlength="16" placeholder="16 digit NIK"
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-cardio-navy">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">No. HP (ID Login) *</label>
+                            <input type="tel" id="reg-phone" required placeholder="0812xxxx"
+                                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-cardio-navy">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Password *</label>
+                            <input type="password" id="reg-pass" required placeholder="Min. 6 karakter"
+                                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-cardio-navy">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Riwayat Kesehatan & Faktor Risiko -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+                    <div class="flex items-center gap-2 text-cardio-navy font-bold text-xs border-b border-slate-100 pb-2">
+                        <i class="fa-solid fa-heart-pulse text-cardio-red"></i>
+                        <span>2. Riwayat Penyakit & Faktor Risiko</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Riwayat Penyakit Jantung / Medis Sebelumnya</label>
+                        <input type="text" id="reg-history" placeholder="Contoh: Pasang ring jantung 2023, Asma, atau Tidak ada"
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-cardio-navy">
+                    </div>
+                    
+                    <p class="text-[11px] font-semibold text-slate-600 pt-1">Faktor Risiko Kardiovaskular:</p>
+                    <div class="grid grid-cols-2 gap-2 text-xs" id="reg-risk-factors">
+                        <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-red-50/50">
+                            <input type="checkbox" value="Hipertensi" class="accent-cardio-red rounded">
+                            <span>Hipertensi</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-red-50/50">
+                            <input type="checkbox" value="Diabetes" class="accent-cardio-red rounded">
+                            <span>Diabetes</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-red-50/50">
+                            <input type="checkbox" value="Merokok" class="accent-cardio-red rounded">
+                            <span>Merokok</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-red-50/50">
+                            <input type="checkbox" value="Kolesterol Tinggi" class="accent-cardio-red rounded">
+                            <span>Kolesterol Tinggi</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-red-50/50">
+                            <input type="checkbox" value="Obesitas" class="accent-cardio-red rounded">
+                            <span>Obesitas</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-red-50/50">
+                            <input type="checkbox" id="risk-other-cb" value="Lainnya" onchange="toggleOtherRiskInput(this)" class="accent-cardio-red rounded">
+                            <span class="font-semibold text-cardio-navy">Lainnya</span>
+                        </label>
+                    </div>
+
+                    <!-- Kolom Isian Manual Faktor Risiko Lainnya -->
+                    <div id="risk-other-container" class="hidden pt-1">
+                        <label class="block text-[11px] font-semibold text-cardio-navy mb-1">Sebutkan Faktor Risiko / Kondisi Lainnya:</label>
+                        <input type="text" id="risk-other-input" placeholder="Ketik faktor risiko atau riwayat khusus Anda..."
+                            class="w-full px-3 py-2 bg-amber-50/60 border border-amber-300 rounded-xl text-xs focus:outline-none focus:border-cardio-navy">
+                    </div>
+                </div>
+
+                <!-- 3. Kontak Darurat (Minimal 3 Kontak) -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <div class="flex items-center gap-2 text-cardio-navy font-bold text-xs">
+                            <i class="fa-solid fa-users-rays text-cardio-red"></i>
+                            <span>3. Kontak Darurat (Min. 3 Kontak)</span>
+                        </div>
+                        <span class="text-[10px] bg-red-50 text-cardio-red font-semibold px-2 py-0.5 rounded-full">Prioritas Serumah</span>
+                    </div>
+
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                        <span class="text-[10px] font-bold text-cardio-navy uppercase">Kontak 1 (Utama - Serumah) *</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="reg-c1-name" required placeholder="Nama (Istri/Suami)" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs">
+                            <input type="tel" id="reg-c1-phone" required placeholder="No. HP Darurat" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs">
+                        </div>
+                    </div>
+
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                        <span class="text-[10px] font-bold text-cardio-navy uppercase">Kontak 2 (Serumah) *</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="reg-c2-name" required placeholder="Nama Anggota Keluarga" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs">
+                            <input type="tel" id="reg-c2-phone" required placeholder="No. HP Darurat" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs">
+                        </div>
+                    </div>
+
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                        <span class="text-[10px] font-bold text-slate-600 uppercase">Kontak 3 (Kerabat Terdekat) *</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="reg-c3-name" required placeholder="Nama Kerabat" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs">
+                            <input type="tel" id="reg-c3-phone" required placeholder="No. HP Darurat" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. Lokasi & Izin GPS -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+                    <div class="flex items-center gap-2 text-cardio-navy font-bold text-xs border-b border-slate-100 pb-2">
+                        <i class="fa-solid fa-location-dot text-cardio-red"></i>
+                        <span>4. Alamat & Akses GPS Darurat</span>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Alamat Tempat Tinggal *</label>
+                        <textarea id="reg-address" rows="2" required placeholder="Alamat lengkap tempat tinggal saat ini..."
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-cardio-navy"></textarea>
+                    </div>
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-blue-50/70 border border-blue-200">
+                        <div class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-satellite-dish text-cardio-navy text-sm"></i>
+                            <div>
+                                <p class="text-xs font-bold text-cardio-navy">Izin GPS Saat Emergency</p>
+                                <p class="text-[10px] text-slate-600">Otomatis berbagi koordinat ke RS & keluarga</p>
+                            </div>
+                        </div>
+                        <button type="button" id="btn-gps-perm" onclick="toggleGpsPermission()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold shadow-sm">
+                            Aktif
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-cardio-red hover:bg-cardio-redDark text-white font-bold py-3.5 rounded-2xl text-sm shadow-lg shadow-red-500/25 transition active:scale-[0.98]">
+                    Simpan Akun & Profil Kesehatan
+                </button>
+            </form>
+        </div>
+
+        <!-- =====================================================================
+             VIEW 3: DASHBOARD UTAMA & 5 TAHAPAN INTI EMERGENCY PATHWAY
+             ===================================================================== -->
+        <div id="view-dashboard" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50">
+            
+            <!-- Banner Mode Emergency Bypass -->
+            <div id="bypass-banner" class="hidden bg-cardio-red text-white px-4 py-1.5 flex items-center justify-between text-xs shrink-0 animate-pulse-fast">
+                <div class="flex items-center gap-2 font-bold">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <span>Mode Emergency Bypass Aktif</span>
+                </div>
+                <span class="text-[10px] bg-white/20 px-2 py-0.5 rounded-full">Tanpa Login</span>
+            </div>
+
+            <!-- Header Aplikasi -->
+            <div class="bg-cardio-navy text-white px-4 pt-2.5 pb-3 shrink-0 shadow-md">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-cardio-red flex items-center justify-center shadow-sm">
+                            <i class="fa-solid fa-heart-pulse text-white text-base"></i>
+                        </div>
+                        <div>
+                            <h1 class="font-extrabold text-sm tracking-tight">SIGAP Jantung</h1>
+                            <p id="header-user-info" class="text-[11px] text-blue-200 truncate max-w-[180px]">Pasien: Budi Santoso</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="openStorageModal()" title="Riwayat & Data Tersimpan" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs transition">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                        </button>
+                        <button onclick="openProfileModal()" title="Profil Kesehatan" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs transition">
+                            <i class="fa-solid fa-user-shield"></i>
+                        </button>
+                        <button onclick="logoutToLogin()" title="Keluar" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-red-500/80 flex items-center justify-center text-xs transition">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Disclaimer Klinis & Indikator Onset -->
+                <div class="bg-white/10 border border-white/15 rounded-xl px-3 py-1.5 flex items-center justify-between text-[10px] text-blue-100">
+                    <span class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-info text-amber-300"></i>
+                        <span>Bukan diagnosis medis (Decision Support)</span>
+                    </span>
+                    <span id="onset-badge-header" class="font-mono font-bold text-amber-300">Onset: 09:10</span>
+                </div>
+            </div>
+
+            <!-- Navigasi 5 Tahapan Berbasis Ikon SVG Murni -->
+            <div class="bg-white border-b border-slate-200 px-3 py-2.5 shrink-0 shadow-xs">
+                <div class="grid grid-cols-5 gap-2 items-center">
+                    
+                    <!-- Step 1 Icon: Deteksi Gejala -->
+                    <button onclick="goToStep(1)" id="tab-step-1" title="Tahap 1: Identifikasi Gejala" class="step-tab flex flex-col items-center justify-center py-1.5 rounded-2xl transition relative">
+                        <div class="step-icon-box w-10 h-10 rounded-2xl flex items-center justify-center bg-cardio-teal text-white shadow-sm transition">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                                <circle cx="15" cy="15" r="3.5" fill="#0D9488"/>
+                                <path d="m20 20-2.2-2.2"/>
+                            </svg>
+                        </div>
+                        <span class="step-dot w-1.5 h-1.5 rounded-full bg-cardio-teal mt-1"></span>
+                    </button>
+
+                    <!-- Step 2 Icon: Keputusan Klinis -->
+                    <button onclick="goToStep(2)" id="tab-step-2" title="Tahap 2: Rekomendasi Urgensi" class="step-tab flex flex-col items-center justify-center py-1.5 rounded-2xl transition opacity-55 relative">
+                        <div class="step-icon-box w-10 h-10 rounded-2xl flex items-center justify-center bg-slate-100 text-slate-500 transition">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/>
+                                <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/>
+                                <circle cx="20" cy="10" r="2"/>
+                            </svg>
+                        </div>
+                        <span class="step-dot w-1.5 h-1.5 rounded-full bg-transparent mt-1"></span>
+                    </button>
+
+                    <!-- Step 3 Icon: Navigasi Rute & Rumah Sakit -->
+                    <button onclick="goToStep(3)" id="tab-step-3" title="Tahap 3: Navigasi RS & PSC 119" class="step-tab flex flex-col items-center justify-center py-1.5 rounded-2xl transition opacity-55 relative">
+                        <div class="step-icon-box w-10 h-10 rounded-2xl flex items-center justify-center bg-slate-100 text-slate-500 transition">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="6" cy="19" r="3"/>
+                                <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/>
+                                <circle cx="18" cy="5" r="3"/>
+                            </svg>
+                        </div>
+                        <span class="step-dot w-1.5 h-1.5 rounded-full bg-transparent mt-1"></span>
+                    </button>
+
+                    <!-- Step 4 Icon: Aktivasi Jejaring Keluarga -->
+                    <button onclick="goToStep(4)" id="tab-step-4" title="Tahap 4: Aktivasi Keluarga" class="step-tab flex flex-col items-center justify-center py-1.5 rounded-2xl transition opacity-55 relative">
+                        <div class="step-icon-box w-10 h-10 rounded-2xl flex items-center justify-center bg-slate-100 text-slate-500 transition">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                                <circle cx="9" cy="7" r="4"/>
+                                <path d="M19 8v6"/>
+                                <path d="M22 11h-6"/>
+                            </svg>
+                        </div>
+                        <span class="step-dot w-1.5 h-1.5 rounded-full bg-transparent mt-1"></span>
+                    </button>
+
+                    <!-- Step 5 Icon: Tiba di Fasilitas & Timeline -->
+                    <button onclick="goToStep(5)" id="tab-step-5" title="Tahap 5: Tiba & Timeline" class="step-tab flex flex-col items-center justify-center py-1.5 rounded-2xl transition opacity-55 relative">
+                        <div class="step-icon-box w-10 h-10 rounded-2xl flex items-center justify-center bg-slate-100 text-slate-500 transition">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 6v4"/>
+                                <path d="M14 14h-4"/>
+                                <path d="M14 18h-4"/>
+                                <path d="M14 8h-4"/>
+                                <path d="M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2"/>
+                                <path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18"/>
+                            </svg>
+                        </div>
+                        <span class="step-dot w-1.5 h-1.5 rounded-full bg-transparent mt-1"></span>
+                    </button>
+
+                </div>
+            </div>
+
+            <!-- Konten Dinamis per Tahap (Scrollable) -->
+            <div class="flex-1 overflow-y-auto phone-scroll p-4 space-y-3.5">
+
+                <!-- ===========================================================
+                     STEP 1: IDENTIFIKASI GEJALA, ONSET, DURASI & SKALA NYERI
+                     =========================================================== -->
+                <div id="step-content-1" class="space-y-3.5">
+                    
+                    <div class="bg-gradient-to-r from-teal-600 to-emerald-600 text-white p-3.5 rounded-2xl shadow-sm flex items-center justify-between">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded">Tahap 1 • Evaluasi Awal</span>
+                            <h2 class="font-bold text-base mt-1">Kenali Gejala yang Dirasakan</h2>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-heart-pulse text-lg"></i>
+                        </div>
+                    </div>
+
+                    <!-- 1. Daftar Pilihan Gejala -->
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+                        <label class="block text-xs font-bold text-cardio-navy">1. Keluhan/Gejala saat ini (Bisa pilih &gt; 1):</label>
+                        
+                        <div id="symptom-list" class="space-y-2">
+                            <label class="symptom-item flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer transition hover:border-cardio-red">
+                                <input type="checkbox" value="Nyeri dada menekan/terbakar" checked class="symptom-cb accent-cardio-red w-4 h-4 mt-0.5 shrink-0">
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800">Nyeri dada menekan/terbakar</p>
+                                    <p class="text-[10px] italic text-slate-500">terasa berat seperti tertindih di tengah/kiri dada</p>
+                                </div>
+                            </label>
+
+                            <label class="symptom-item flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer transition hover:border-cardio-red">
+                                <input type="checkbox" value="Nyeri menjalar ke lengan / rahang" checked class="symptom-cb accent-cardio-red w-4 h-4 mt-0.5 shrink-0">
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800">Nyeri menjalar ke lengan / rahang</p>
+                                    <p class="text-[10px] italic text-slate-500">menjalar ke lengan kiri, bahu, leher atau punggung</p>
+                                </div>
+                            </label>
+
+                            <label class="symptom-item flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer transition hover:border-cardio-red">
+                                <input type="checkbox" value="Sesak napas mendadak" class="symptom-cb accent-cardio-red w-4 h-4 mt-0.5 shrink-0">
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800">Sesak napas mendadak</p>
+                                    <p class="text-[10px] italic text-slate-500">napas tarasa berat saat istirahat atau aktivitas ringan</p>
+                                </div>
+                            </label>
+
+                            <label class="symptom-item flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer transition hover:border-cardio-red">
+                                <input type="checkbox" value="Keringat dingin berlebih" checked class="symptom-cb accent-cardio-red w-4 h-4 mt-0.5 shrink-0">
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800">Keringat dingin berlebih</p>
+                                    <p class="text-[10px] italic text-slate-500">disertai lemas atau perasaan cemas berat</p>
+                                </div>
+                            </label>
+
+                            <label class="symptom-item flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer transition hover:border-cardio-red">
+                                <input type="checkbox" value="Mual/nyeri ulu hati" class="symptom-cb accent-cardio-red w-4 h-4 shrink-0">
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800">Mual/nyeri ulu hati</p>
+                                </div>
+                            </label>
+
+                            <label class="symptom-item flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer transition hover:border-cardio-red">
+                                <input type="checkbox" value="Jantung berdebar ringan" class="symptom-cb accent-cardio-red w-4 h-4 mt-0.5 shrink-0">
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800">Jantung berdebar ringan</p>
+                                    <p class="text-[10px] italic text-slate-500">tanpa ada nyeri dada atau sesak berat</p>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 2. Kapan gejala mulai dirasakan (onset)? -->
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label class="block text-xs font-bold text-cardio-navy">2. Kapan gejala mulai dirasakan (onset)?</label>
+                            <span id="onset-calculated-time" class="text-[10px] font-mono font-bold bg-blue-50 text-cardio-navy px-2 py-0.5 rounded-md border border-blue-200">Pukul 09:10</span>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2" id="onset-quick-buttons">
+                            <button type="button" onclick="selectQuickOnset(this, '< 15 menit', 10)" class="onset-btn active py-2.5 px-2 rounded-xl border-2 border-cardio-navy bg-blue-50 text-cardio-navy text-xs font-extrabold text-center transition">
+                                &lt; 15 menit
+                            </button>
+                            <button type="button" onclick="selectQuickOnset(this, '30 menit', 30)" class="onset-btn py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-semibold text-center transition hover:border-slate-300">
+                                30 menit
+                            </button>
+                            <button type="button" onclick="selectQuickOnset(this, '> 1 jam', 65)" class="onset-btn py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-semibold text-center transition hover:border-slate-300">
+                                &gt; 1 jam
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 3. Berapa lama nyeri dada dirasakan? -->
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+                        <label class="block text-xs font-bold text-cardio-navy">3. Berapa lama nyeri dada dirasakan?</label>
+
+                        <div class="grid grid-cols-2 gap-2.5" id="chest-pain-duration-options">
+                            <button type="button" id="btn-dur-lt20" onclick="selectPainDuration('LT20')"
+                                class="p-3 rounded-2xl border border-slate-200 bg-slate-50 text-left transition hover:border-amber-400">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-extrabold text-slate-800">&lt; 20 menit</span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                </div>
+                                <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">Kategori Urgent</span>
+                            </button>
+
+                            <button type="button" id="btn-dur-gt20" onclick="selectPainDuration('GT20')"
+                                class="p-3 rounded-2xl border-2 border-cardio-red bg-red-50/70 text-left transition shadow-xs">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-extrabold text-cardio-red">&gt; 20 menit</span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-cardio-red animate-ping"></span>
+                                </div>
+                                <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-cardio-red text-white">Kategori Emergency</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 4. Skala keparahan nyeri (1-10) -->
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label for="pain-severity-slider" class="block text-xs font-bold text-cardio-navy">4. Skala keparahan nyeri (1-10)</label>
+                            <span id="pain-severity-badge" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-red-100 text-cardio-red">8 / 10 (Sangat Hebat)</span>
+                        </div>
+
+                        <div class="pt-1">
+                            <input type="range" id="pain-severity-slider" min="1" max="10" value="8" oninput="updatePainSeverity(this.value)"
+                                class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-cardio-red">
+                            <div class="flex items-center justify-between text-[10px] font-semibold text-slate-500 mt-1.5">
+                                <span>1 (Ringan)</span>
+                                <span>5 (Sedang)</span>
+                                <span>10 (Sangat Hebat)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button onclick="evaluateSymptomsAndDecide()" class="w-full bg-cardio-navy hover:bg-cardio-navyLight text-white font-bold py-3.5 rounded-2xl text-sm shadow-lg shadow-blue-950/20 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-stethoscope"></i>
+                        <span>Evaluasi Kondisi Sekarang</span>
+                    </button>
+                </div>
+
+                <!-- ===========================================================
+                     STEP 2: REKOMENDASI URGENSI KLINIS
+                     =========================================================== -->
+                <div id="step-content-2" class="hidden space-y-3.5">
+                    
+                    <!-- Tombol Simulasi Cepat 3 Status -->
+                    <div class="bg-white p-2.5 rounded-2xl border border-slate-200 flex items-center justify-between gap-1.5">
+                        <span class="text-[10px] font-bold text-slate-500 pl-1">Uji Status:</span>
+                        <div class="flex gap-1">
+                            <button onclick="renderTriageResult('EMERGENCY')" class="px-2 py-1 rounded-lg bg-red-100 text-cardio-red text-[10px] font-extrabold hover:bg-red-200">Emergency</button>
+                            <button onclick="renderTriageResult('URGENT')" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-800 text-[10px] font-extrabold hover:bg-amber-200">Urgent</button>
+                            <button onclick="renderTriageResult('NON-URGENT')" class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-extrabold hover:bg-emerald-200">Non-Urgent</button>
+                        </div>
+                    </div>
+
+                    <!-- Kartu Hasil Rekomendasi Dinamis -->
+                    <div id="triage-card" class="rounded-3xl p-5 text-white shadow-lg bg-gradient-to-br from-cardio-red to-rose-800 border border-red-400">
+                        <div class="flex items-center justify-between mb-2">
+                            <span id="triage-badge" class="text-[10px] font-extrabold uppercase tracking-wider bg-white text-cardio-red px-2.5 py-1 rounded-full shadow-xs">
+                                <i class="fa-solid fa-triangle-exclamation mr-1"></i> RED FLAG ALERT
+                            </span>
+                            <span id="triage-duration-pill" class="text-[10px] font-bold bg-black/25 px-2.5 py-0.5 rounded-full">Nyeri &gt; 20 mnt</span>
+                        </div>
+
+                        <h2 id="triage-title" class="text-2xl font-black tracking-tight mt-2">EMERGENCY</h2>
+                        <p id="triage-subtitle" class="text-xs font-semibold text-red-100 mt-0.5">Segera ke Fasilitas Kesehatan dengan Layanan Jantung / PCI!</p>
+
+                        <div class="mt-4 p-3 rounded-2xl bg-black/20 backdrop-blur-xs text-xs space-y-1.5 border border-white/15">
+                            <p class="font-bold text-white flex items-center gap-1.5">
+                                <i class="fa-solid fa-clipboard-check"></i>
+                                <span>Rekomendasi Tindakan Segera:</span>
+                            </p>
+                            <ul id="triage-actions" class="list-disc list-inside text-[11px] text-white/95 space-y-1">
+                                <li>Hentikan aktivitas fisik segera, duduk atau berbaring setengah duduk.</li>
+                                <li>Jangan menyetir kendaraan sendiri menuju rumah sakit.</li>
+                                <li>Segera menuju RS rujukan yang memiliki fasilitas Cath Lab / PCI 24 Jam.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Ringkasan Evaluasi -->
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+                        <h3 class="text-xs font-bold text-cardio-navy">Ringkasan Data Klinis Awal:</h3>
+                        <div class="text-[11px] text-slate-600 space-y-1">
+                            <p><span class="font-semibold text-slate-800">Keluhan:</span> <span id="summary-symptoms">-</span></p>
+                            <p><span class="font-semibold text-slate-800">Onset & Durasi Nyeri:</span> <span id="summary-onset-duration">-</span></p>
+                            <p><span class="font-semibold text-slate-800">Skala Keparahan Nyeri:</span> <span id="summary-pain-scale">-</span></p>
+                            <p><span class="font-semibold text-slate-800">Faktor Risiko Profil:</span> <span id="summary-risks">-</span></p>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[10px] text-amber-950 flex items-start gap-2 mt-2">
+                            <i class="fa-solid fa-user-doctor mt-0.5 text-amber-600"></i>
+                            <span><strong>Bukan Diagnosis Medis:</strong> Hasil ini merupakan rekomendasi tindakan klinis awal dan wajib divalidasi oleh dokter IGD setibanya di fasilitas kesehatan.</span>
+                        </div>
+                    </div>
+
+                    <button onclick="proceedToNavigate()" class="w-full bg-cardio-red hover:bg-cardio-redDark text-white font-bold py-3.5 rounded-2xl text-sm shadow-lg shadow-red-500/25 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                        <span>Lanjut ke Navigasi RS & PSC 119</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+
+                <!-- ===========================================================
+                     STEP 3: EMERGENCY CALL PSC 119, GOOGLE MAPS & RS TERDEKAT GPS
+                     =========================================================== -->
+                <div id="step-content-3" class="hidden space-y-3">
+                    
+                    <!-- Tombol Emergency Call PSC 119 di atas peta -->
+                    <button onclick="triggerPsc119Call()" class="w-full bg-gradient-to-r from-red-600 via-cardio-red to-rose-700 hover:from-red-700 hover:to-rose-800 text-white p-3.5 rounded-2xl shadow-lg shadow-red-500/30 border-2 border-red-300 flex items-center justify-between transition active:scale-[0.98]">
+                        <div class="flex items-center gap-3 text-left">
+                            <div class="w-10 h-10 rounded-full bg-white text-cardio-red flex items-center justify-center shrink-0 animate-bounce shadow-sm">
+                                <i class="fa-solid fa-phone-volume text-lg"></i>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider bg-black/25 px-2 py-0.5 rounded">Ambulans Gawat Darurat</span>
+                                <p class="font-black text-sm sm:text-base tracking-tight mt-0.5">EMERGENCY CALL PSC 119</p>
+                            </div>
+                        </div>
+                        <span class="bg-white text-cardio-red font-extrabold text-xs px-3 py-1.5 rounded-xl shadow-xs">
+                            Panggil
+                        </span>
+                    </button>
+
+                    <!-- Langsung Terhubung dengan Google Maps -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0"></span>
+                                <span id="gps-coord-label" class="text-[10px] font-bold text-cardio-navy truncate">GPS: -6.3735, 106.8312 (Depok)</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="detectUserGpsLocation()" class="text-[10px] font-bold bg-blue-100 text-cardio-navy hover:bg-blue-200 px-2 py-1 rounded-lg transition" title="Perbarui Lokasi GPS">
+                                    <i class="fa-solid fa-location-crosshairs"></i> GPS
+                                </button>
+                                <a id="external-gmaps-link" href="https://www.google.com/maps/search/?api=1&query=RS+Universitas+Indonesia" target="_blank" rel="noopener noreferrer"
+                                    class="text-[10px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 px-2.5 py-1 rounded-lg transition flex items-center gap-1">
+                                    <i class="fa-solid fa-up-right-from-square text-[9px]"></i> Google Maps
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="relative w-full h-44 bg-slate-200">
+                            <iframe id="gmaps-iframe"
+                                class="w-full h-full border-0"
+                                loading="lazy"
+                                referrerpolicy="no-referrer-when-downgrade"
+                                src="https://maps.google.com/maps?q=RS%20Universitas%20Indonesia&t=&z=13&ie=UTF8&iwloc=&output=embed">
+                            </iframe>
+                            <div class="absolute bottom-2 left-2 bg-cardio-navy/95 text-white px-2.5 py-1 rounded-xl shadow-md flex items-center gap-1.5 text-[11px]">
+                                <i class="fa-solid fa-route text-sky-400"></i>
+                                <span id="map-eta-badge" class="font-bold">2.1 km • ETA 6 mnt</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Referensi Rumah Sakit Terdekat dengan Lokasi GPS -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-bold text-cardio-navy">Referensi Rumah Sakit Terdekat (GPS):</h3>
+                            <span class="text-[10px] text-slate-500">Urut Jarak & Kesiapan PCI</span>
+                        </div>
+
+                        <div id="hospital-list" class="space-y-2">
+                            <!-- RS 1 -->
+                            <div onclick="selectHospital(0)" id="hosp-card-0" class="hosp-card p-3 rounded-2xl border-2 border-cardio-navy bg-blue-50/50 cursor-pointer transition shadow-xs">
+                                <div class="flex justify-between items-start gap-2">
+                                    <div>
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="text-[9px] font-extrabold bg-cardio-red text-white px-2 py-0.5 rounded-full">
+                                                <i class="fa-solid fa-heart-circle-bolt mr-0.5"></i> Siap PCI 24 Jam
+                                            </span>
+                                            <span class="text-[9px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+                                                IGD Tersedia
+                                            </span>
+                                        </div>
+                                        <h4 class="font-bold text-xs text-cardio-navy mt-1.5">RSUI - Rumah Sakit Universitas Indonesia</h4>
+                                        <p class="text-[10px] text-slate-500">Jl. Prof. Dr. Bahder Djohan, Depok • Cath Lab Siaga</p>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <span class="block text-sm font-extrabold text-cardio-red">6 mnt</span>
+                                        <span class="text-[10px] font-semibold text-slate-500">2.1 km</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- RS 2 -->
+                            <div onclick="selectHospital(1)" id="hosp-card-1" class="hosp-card p-3 rounded-2xl border border-slate-200 bg-white cursor-pointer transition hover:border-slate-300">
+                                <div class="flex justify-between items-start gap-2">
+                                    <div>
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="text-[9px] font-extrabold bg-cardio-red text-white px-2 py-0.5 rounded-full">
+                                                <i class="fa-solid fa-heart-circle-bolt mr-0.5"></i> Siap PCI 24 Jam
+                                            </span>
+                                            <span class="text-[9px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+                                                IGD Tersedia
+                                            </span>
+                                        </div>
+                                        <h4 class="font-bold text-xs text-cardio-navy mt-1.5">RS Jantung & Pembuluh Darah Harapan Kita</h4>
+                                        <p class="text-[10px] text-slate-500">Pusat Rujukan Jantung Nasional • Cath Lab 24 Jam</p>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <span class="block text-sm font-extrabold text-cardio-navy">14 mnt</span>
+                                        <span class="text-[10px] font-semibold text-slate-500">6.8 km</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- RS 3 -->
+                            <div onclick="selectHospital(2)" id="hosp-card-2" class="hosp-card p-3 rounded-2xl border border-slate-200 bg-white cursor-pointer transition hover:border-slate-300">
+                                <div class="flex justify-between items-start gap-2">
+                                    <div>
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="text-[9px] font-extrabold bg-cardio-red text-white px-2 py-0.5 rounded-full">
+                                                <i class="fa-solid fa-heart-circle-bolt mr-0.5"></i> Siap PCI 24 Jam
+                                            </span>
+                                            <span class="text-[9px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+                                                IGD Padat Sedang
+                                            </span>
+                                        </div>
+                                        <h4 class="font-bold text-xs text-cardio-navy mt-1.5">RSUP Fatmawati (Pusat Jantung Terpadu)</h4>
+                                        <p class="text-[10px] text-slate-500">Cilandak, Jakarta Selatan • Rujukan BPJS/Umum</p>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <span class="block text-sm font-extrabold text-cardio-navy">16 mnt</span>
+                                        <span class="text-[10px] font-semibold text-slate-500">7.4 km</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button onclick="proceedToActivate()" class="w-full bg-cardio-navy hover:bg-cardio-navyLight text-white font-bold py-3.5 rounded-2xl text-sm shadow-lg shadow-blue-950/20 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-diamond-turn-right"></i>
+                        <span>Pilih RS Tujuan & Kabari Keluarga</span>
+                    </button>
+                </div>
+
+                <!-- ===========================================================
+                     STEP 4: AKTIVASI JEJARING KELUARGA & PESAN SERANGAN JANTUNG
+                     =========================================================== -->
+                <div id="step-content-4" class="hidden space-y-3.5">
+                    <div class="bg-gradient-to-r from-orange-600 to-cardio-red text-white p-3.5 rounded-2xl shadow-sm">
+                        <span class="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded">Tahap 4 • Jejaring Keluarga</span>
+                        <h2 class="font-bold text-base mt-1">Aktivasi Notifikasi Darurat</h2>
+                        <p class="text-[11px] text-orange-100">Kirim lokasi GPS, tingkat urgensi, dan RS rujukan ke keluarga.</p>
+                    </div>
+
+                    <!-- Persetujuan Pengguna -->
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-bold text-cardio-navy">Persetujuan Berbagi Data Darurat</p>
+                            <p class="text-[10px] text-slate-500">Kirim lokasi GPS & informasi RS ke 3 kontak darurat terdaftar.</p>
+                        </div>
+                        <button type="button" id="consent-toggle-btn" onclick="toggleFamilyConsent()" class="px-3.5 py-2 rounded-xl bg-cardio-red text-white text-xs font-bold shadow-sm shrink-0 transition">
+                            Kirim Sekarang
+                        </button>
+                    </div>
+
+                    <!-- Daftar Status Notifikasi Real-Time Keluarga -->
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-bold text-cardio-navy">Daftar Kontak Darurat:</h3>
+                            <span id="notif-overall-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Siap Dikirim</span>
+                        </div>
+
+                        <div id="family-contacts-status" class="space-y-2">
+                            <!-- Diisi dinamis oleh JS -->
+                        </div>
+                    </div>
+
+                    <!-- Preview Pesan Darurat Otomatis dengan kata "gejala serangan jantung" -->
+                    <div class="bg-slate-100 p-3 rounded-2xl border border-slate-200 text-[11px] text-slate-700 space-y-1.5">
+                        <p class="font-bold text-slate-800 flex items-center gap-1.5">
+                            <i class="fa-solid fa-message text-cardio-navy"></i>
+                            <span>Pratinjau Pesan Otomatis (WhatsApp/SMS):</span>
+                        </p>
+                        <p id="emergency-msg-preview" class="italic text-slate-700 bg-white p-2.5 rounded-xl border border-slate-200/80 leading-relaxed">
+                            "[DARURAT SIGAP JANTUNG] Budi Santoso mengalami gejala serangan jantung (Status: EMERGENCY). Sedang menuju RSUI (ETA 6 mnt). Lacak GPS: https://maps.google.com/?q=-6.3735,106.8312"
+                        </p>
+                    </div>
+
+                    <button onclick="confirmDeparture()" class="w-full bg-cardio-red hover:bg-cardio-redDark text-white font-bold py-3.5 rounded-2xl text-sm shadow-lg shadow-red-500/25 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-car-side"></i>
+                        <span>Konfirmasi Berangkat ke Rumah Sakit</span>
+                    </button>
+                </div>
+
+                <!-- ===========================================================
+                     STEP 5: TIBA, EMERGENCY JOURNEY TIMELINE & PREHOSPITAL DELAY
+                     =========================================================== -->
+                <div id="step-content-5" class="hidden space-y-3.5">
+                    
+                    <!-- Status Perjalanan Live -->
+                    <div id="transit-status-card" class="bg-cardio-navy text-white p-4 rounded-2xl shadow-md space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span id="transit-pulse" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
+                                <span id="transit-label" class="text-xs font-bold uppercase tracking-wider text-amber-300">Dalam Perjalanan ke RS</span>
+                            </div>
+                            <span id="transit-eta-pill" class="text-xs font-extrabold bg-white/15 px-2.5 py-0.5 rounded-full">ETA 6 mnt</span>
+                        </div>
+
+                        <div>
+                            <p id="arrive-hosp-name" class="font-bold text-sm">RSUI - Rumah Sakit Universitas Indonesia</p>
+                            <p class="text-[11px] text-blue-200 mt-0.5">Notifikasi Pre-Arrival diteruskan ke Tim IGD & Cath Lab.</p>
+                        </div>
+
+                        <div class="w-full bg-white/15 h-2 rounded-full overflow-hidden">
+                            <div id="transit-progress-bar" class="bg-emerald-400 h-full w-2/3 transition-all duration-700"></div>
+                        </div>
+
+                        <button id="btn-mark-arrived" onclick="markArrivedAtHospital()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold py-3 rounded-xl text-xs shadow-md transition active:scale-[0.98] flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-hospital-user"></i>
+                            <span>Tiba di Fasilitas Kesehatan</span>
+                        </button>
+                    </div>
+
+                    <!-- Emergency Journey Timeline -->
+                    <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                            <h3 class="text-xs font-bold text-cardio-navy">Emergency Journey Timeline</h3>
+                            <span class="text-[10px] font-semibold text-slate-400">Kronologi Kejadian</span>
+                        </div>
+
+                        <div id="journey-timeline-list" class="relative pl-4 space-y-2.5 before:content-[''] before:absolute before:left-[7px] before:top-1.5 before:bottom-1.5 before:w-0.5 before:bg-slate-200">
+                            <!-- Diisi dinamis oleh JS -->
+                        </div>
+                    </div>
+
+                    <!-- Prehospital Delay Analysis -->
+                    <div class="bg-gradient-to-br from-slate-800 to-cardio-navy text-white p-4 rounded-2xl shadow-md space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-chart-line text-sky-400"></i>
+                                <h3 class="text-xs font-bold">Prehospital Delay Analysis</h3>
+                            </div>
+                            <span id="delay-rating-badge" class="text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.5 rounded-full">
+                                Golden Period Terjaga
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 text-center">
+                            <div class="bg-white/10 p-2.5 rounded-xl">
+                                <span class="block text-[10px] text-blue-200">Total Waktu Prehospital</span>
+                                <span id="total-prehospital-time" class="text-base font-extrabold text-white mt-0.5 block">19 Menit</span>
+                            </div>
+                            <div class="bg-white/10 p-2.5 rounded-xl">
+                                <span class="block text-[10px] text-blue-200">Kesiapan Tim IGD/PCI</span>
+                                <span class="text-xs font-extrabold text-emerald-300 mt-1 block">SIAGA (Cath Lab Ready)</span>
+                            </div>
+                        </div>
+
+                        <!-- Rincian Durasi Tiap Tahap -->
+                        <div class="space-y-1.5 text-[11px]">
+                            <div class="flex justify-between text-blue-100">
+                                <span>1. Recognition Delay (Onset → Input Gejala)</span>
+                                <span id="dur-recognition" class="font-bold text-white">10 mnt</span>
+                            </div>
+                            <div class="flex justify-between text-blue-100">
+                                <span>2. Decision & Activation (Evaluasi → Keluarga)</span>
+                                <span id="dur-decision" class="font-bold text-white">3 mnt</span>
+                            </div>
+                            <div class="flex justify-between text-blue-100">
+                                <span>3. Transport Delay (Berangkat → Tiba RS)</span>
+                                <span id="dur-transport" class="font-bold text-white">6 mnt</span>
+                            </div>
+                        </div>
+
+                        <div class="p-2.5 rounded-xl bg-white/10 border border-white/15 text-[10px] text-blue-100">
+                            <p class="font-bold text-sky-300 mb-0.5">Identifikasi Titik Keterlambatan & Rekomendasi:</p>
+                            <p id="delay-insight-text">-</p>
+                        </div>
+
+                        <!-- Tombol Simpan Hasil Emergency Journey Timeline ke localStorage -->
+                        <button type="button" id="btn-save-journey" onclick="saveCurrentJourneyToStorage()" class="w-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold py-2.5 rounded-xl text-xs shadow-md transition active:scale-[0.98] flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>Simpan Hasil Journey ke Riwayat</span>
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Safety & Governance Layer Footer -->
+            <div class="bg-white border-t border-slate-200 px-3 py-2 shrink-0">
+                <div class="flex items-center justify-between text-[9px] text-slate-500 font-medium">
+                    <span class="flex items-center gap-1" title="Enkripsi Data & Audit Trail">
+                        <i class="fa-solid fa-lock text-cardio-navy"></i> Privasi & Enkripsi
+                    </span>
+                    <span class="flex items-center gap-1" title="Fail-safe & Red Flag Alert">
+                        <i class="fa-solid fa-shield-heart text-cardio-red"></i> Patient Safety
+                    </span>
+                    <span class="flex items-center gap-1" title="Validasi Tenaga Kesehatan">
+                        <i class="fa-solid fa-user-nurse text-cardio-teal"></i> Human Oversight
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             MODAL: PANGGILAN DARURAT PSC 119 INTERAKTIF
+             ===================================================================== -->
+        <div id="psc119-modal" class="hidden absolute inset-0 z-50 bg-slate-950/90 backdrop-blur-xs flex flex-col items-center justify-between p-6 text-white text-center">
+            <div class="mt-6 space-y-2">
+                <span class="inline-block px-3 py-1 rounded-full bg-red-500/20 border border-red-400/40 text-red-300 text-[11px] font-bold uppercase tracking-wider">
+                    Menghubungkan Layanan Ambulans Nasional
+                </span>
+                <h3 class="text-2xl font-black tracking-tight mt-2">PSC 119</h3>
+                <p id="psc-call-status" class="text-xs text-emerald-400 font-semibold animate-pulse">Tersambung • Mengirim Koordinat GPS Otomatis...</p>
+            </div>
+
+            <div class="relative flex items-center justify-center my-4">
+                <span class="absolute w-32 h-32 rounded-full bg-cardio-red/30 animate-ping"></span>
+                <div class="w-24 h-24 rounded-full bg-cardio-red flex items-center justify-center shadow-2xl border-4 border-white/20">
+                    <i class="fa-solid fa-truck-medical text-4xl text-white"></i>
+                </div>
+            </div>
+
+            <div class="w-full bg-white/10 border border-white/15 rounded-2xl p-3.5 text-left text-xs space-y-1.5">
+                <p class="font-bold text-amber-300"><i class="fa-solid fa-satellite-dish mr-1.5"></i>Data Telemetri Terkirim ke Operator 119:</p>
+                <p id="psc-telemetry-patient" class="text-slate-200">Pasien: Budi Santoso (54 thn)</p>
+                <p id="psc-telemetry-triage" class="text-slate-200">Status Triase: EMERGENCY (Nyeri dada &gt; 20 mnt)</p>
+                <p id="psc-telemetry-gps" class="text-slate-200 font-mono text-[11px]">GPS: -6.3735, 106.8312</p>
+            </div>
+
+            <button onclick="closePsc119Modal()" class="w-full bg-white text-slate-900 font-extrabold py-3.5 rounded-2xl text-sm shadow-lg hover:bg-slate-100 transition flex items-center justify-center gap-2 mb-2">
+                <i class="fa-solid fa-phone-slash text-cardio-red"></i>
+                <span>Tutup Panggilan</span>
+            </button>
+        </div>
+
+        <!-- =====================================================================
+             MODAL: PROFIL KESEHATAN PASIEN AKTIF
+             ===================================================================== -->
+        <div id="profile-modal" class="hidden absolute inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full rounded-3xl p-5 shadow-2xl space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-id-card-clip text-cardio-red"></i>
+                        <h3 class="font-bold text-sm text-cardio-navy">Personal Health Profile</h3>
+                    </div>
+                    <button onclick="closeProfileModal()" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div id="modal-profile-body" class="text-xs space-y-2 text-slate-600 max-h-[360px] overflow-y-auto phone-scroll">
+                    <!-- Diisi oleh JS -->
+                </div>
+
+                <button onclick="closeProfileModal()" class="w-full bg-cardio-navy text-white font-bold py-2.5 rounded-xl text-xs mt-2">
+                    Tutup Ringkasan Profil
+                </button>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             MODAL: PENYIMPANAN DATA LOKAL (AKUN, PROFIL & RIWAYAT JOURNEY)
+             ===================================================================== -->
+        <div id="storage-modal" class="hidden absolute inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-3.5">
+            <div class="bg-white w-full max-h-[85%] rounded-3xl p-4 shadow-2xl flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-database text-cardio-navy"></i>
+                        <h3 class="font-bold text-sm text-cardio-navy">Data Tersimpan (Lokal)</h3>
+                    </div>
+                    <button onclick="closeStorageModal()" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- Tab Filter Modal Penyimpanan -->
+                <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl my-2.5 shrink-0 text-xs font-bold">
+                    <button type="button" id="tab-store-journeys" onclick="switchStorageTab('journeys')" class="py-1.5 rounded-lg bg-white text-cardio-navy shadow-xs">
+                        Riwayat Journey
+                    </button>
+                    <button type="button" id="tab-store-accounts" onclick="switchStorageTab('accounts')" class="py-1.5 rounded-lg text-slate-500">
+                        Akun & Profil
+                    </button>
+                </div>
+
+                <!-- Konten Daftar Data Tersimpan -->
+                <div id="storage-modal-body" class="flex-1 overflow-y-auto phone-scroll space-y-2.5 text-xs pr-1">
+                    <!-- Diisi dinamis oleh JS -->
+                </div>
+
+                <div class="pt-3 mt-2 border-t border-slate-100 flex items-center justify-between gap-2 shrink-0">
+                    <button type="button" onclick="clearAllSavedData()" class="px-3 py-2 rounded-xl bg-red-50 text-cardio-red hover:bg-red-100 font-bold text-[11px] transition">
+                        <i class="fa-solid fa-trash-can mr-1"></i>Hapus Riwayat
+                    </button>
+                    <button type="button" onclick="closeStorageModal()" class="px-4 py-2 rounded-xl bg-cardio-navy text-white font-bold text-xs">
+                        Selesai
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JavaScript Logika Interaktif & Penyimpanan Lokal SIGAP Jantung -->
+    <script>
+        // =========================================================================
+        // KONSTANTA & PENYIMPANAN DATA LOKAL (localStorage)
+        // =========================================================================
+        const STORAGE_KEYS = {
+            ACCOUNTS: 'sigap_jantung_accounts_v2',
+            JOURNEYS: 'sigap_jantung_journeys_v2'
+        };
+
+        const defaultDemoUser = {
+            name: "Budi Santoso",
+            dob: "1972-05-14",
+            age: 54,
+            gender: "Laki-laki",
+            nik: "3276011405720004",
+            phone: "081234567890",
+            password: "sigap123",
+            history: "Hipertensi terkontrol sejak 2021",
+            risks: ["Hipertensi", "Kolesterol Tinggi"],
+            address: "Jl. Margonda Raya No. 88, Depok, Jawa Barat",
+            gpsActive: true,
+            contacts: [
+                { name: "Siti Aminah (Istri)", phone: "081298765432", relation: "Serumah", status: "Siap Kirim" },
+                { name: "Rizky Pratama (Anak)", phone: "081311223344", relation: "Serumah", status: "Siap Kirim" },
+                { name: "Hendra Wijaya (Kakak)", phone: "085755667788", relation: "Kerabat", status: "Siap Kirim" }
+            ]
+        };
+
+        function getStoredAccounts() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEYS.ACCOUNTS);
+                if (!raw) {
+                    const initial = [defaultDemoUser];
+                    localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(initial));
+                    return initial;
+                }
+                return JSON.parse(raw);
+            } catch (e) {
+                return [defaultDemoUser];
+            }
+        }
+
+        function saveStoredAccounts(accounts) {
+            try {
+                localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(accounts));
+            } catch (e) {
+                console.warn("Penyimpanan lokal tidak tersedia:", e);
+            }
+        }
+
+        function getStoredJourneys() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEYS.JOURNEYS);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveStoredJourneys(journeys) {
+            try {
+                localStorage.setItem(STORAGE_KEYS.JOURNEYS, JSON.stringify(journeys));
+            } catch (e) {
+                console.warn("Penyimpanan lokal tidak tersedia:", e);
+            }
+        }
+
+        // =========================================================================
+        // STATE APLIKASI SIGAP JANTUNG
+        // =========================================================================
+        const hospitalsData = [
+            {
+                name: "RSUI - Rumah Sakit Universitas Indonesia",
+                shortName: "RSUI",
+                address: "Jl. Prof. Dr. Bahder Djohan, Depok",
+                distance: "2.1 km",
+                eta: 6,
+                mapQuery: "RS Universitas Indonesia"
+            },
+            {
+                name: "RS Jantung & Pembuluh Darah Harapan Kita",
+                shortName: "RSJPD Harapan Kita",
+                address: "Jl. Letjen S. Parman Kav. 87, Jakarta Barat",
+                distance: "6.8 km",
+                eta: 14,
+                mapQuery: "RS Jantung dan Pembuluh Darah Harapan Kita"
+            },
+            {
+                name: "RSUP Fatmawati (Pusat Jantung Terpadu)",
+                shortName: "RSUP Fatmawati",
+                address: "Jl. RS. Fatmawati Raya, Cilandak, Jakarta Selatan",
+                distance: "7.4 km",
+                eta: 16,
+                mapQuery: "RSUP Fatmawati Jakarta"
+            }
+        ];
+
+        const appState = {
+            isBypassMode: false,
+            currentStep: 1,
+            maxUnlockedStep: 1,
+            storageTab: 'journeys',
+            user: JSON.parse(JSON.stringify(defaultDemoUser)),
+            gps: {
+                lat: -6.3735,
+                lng: 106.8312,
+                area: "Depok, Jawa Barat"
+            },
+            emergency: {
+                symptoms: [
+                    "Nyeri dada menekan/terbakar",
+                    "Nyeri menjalar ke lengan / rahang",
+                    "Keringat dingin berlebih"
+                ],
+                onsetLabel: "< 15 menit",
+                onsetMinutes: 10,
+                painDurationChoice: "GT20",
+                painSeverity: 8,
+                triageLevel: "EMERGENCY",
+                selectedHospitalIndex: 0,
+                consentGiven: false,
+                arrived: false,
+                timestamps: {
+                    onset: "09:10",
+                    recognize: "09:20",
+                    decide: "09:21",
+                    activate: "09:22",
+                    depart: "09:23",
+                    arrive: "-"
+                }
+            }
+        };
+
+        // =========================================================================
+        // HELPER WAKTU & NOTIFIKASI TOAST
+        // =========================================================================
+        function getFormattedTime(offsetMinutes) {
+            const d = new Date(Date.now() + (offsetMinutes || 0) * 60000);
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            return `${hh}:${mm}`;
+        }
+
+        function updatePhoneClock() {
+            const clockEl = document.getElementById('phone-clock');
+            if (clockEl) clockEl.textContent = getFormattedTime(0);
+        }
+
+        let toastTimeout = null;
+        function showToast(msg, type = "info") {
+            const box = document.getElementById('toast-box');
+            const msgEl = document.getElementById('toast-msg');
+            const iconEl = document.getElementById('toast-icon');
+            if (!box || !msgEl || !iconEl) return;
+
+            msgEl.textContent = msg;
+            if (type === "danger") {
+                iconEl.className = "fa-solid fa-triangle-exclamation text-rose-400 text-base shrink-0";
+            } else if (type === "success") {
+                iconEl.className = "fa-solid fa-circle-check text-emerald-400 text-base shrink-0";
+            } else {
+                iconEl.className = "fa-solid fa-circle-info text-sky-400 text-base shrink-0";
+            }
+
+            box.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 3400);
+        }
+
+        // =========================================================================
+        // NAVIGASI ANTAR VIEW (LOGIN, REGISTER, DASHBOARD)
+        // =========================================================================
+        function switchView(viewId) {
+            ['view-login', 'view-register', 'view-dashboard'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            const target = document.getElementById(viewId);
+            if (target) target.classList.remove('hidden');
+        }
+
+        function togglePasswordVisibility(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (!input || !icon) return;
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-solid fa-eye-slash text-xs';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-solid fa-eye text-xs';
+            }
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const phone = document.getElementById('login-phone').value.trim();
+            const pass = document.getElementById('login-password').value.trim();
+
+            if (!phone || !pass) {
+                showToast("Masukkan Nomor HP dan Kata Sandi Anda.", "danger");
+                return;
+            }
+
+            const accounts = getStoredAccounts();
+            const matched = accounts.find(acc => acc.phone === phone && acc.password === pass);
+
+            if (!matched) {
+                showToast("ID atau kata sandi tidak cocok. Gunakan akun demo atau buat akun baru.", "danger");
+                return;
+            }
+
+            appState.isBypassMode = false;
+            appState.user = JSON.parse(JSON.stringify(matched));
+            initDashboardSession();
+            showToast(`Selamat datang kembali, ${appState.user.name}.`, "success");
+        }
+
+        function activateEmergencyBypass() {
+            appState.isBypassMode = true;
+            appState.user = {
+                name: "Pasien Darurat (Bypass)",
+                age: "-",
+                gender: "-",
+                nik: "-",
+                phone: "Mode Tanpa Login",
+                history: "Belum tercatat (Bypass)",
+                risks: ["Belum tercatat"],
+                address: "Deteksi GPS Otomatis",
+                gpsActive: true,
+                contacts: JSON.parse(JSON.stringify(defaultDemoUser.contacts))
+            };
+            initDashboardSession();
+            showToast("Mode Emergency Bypass aktif! Segera pilih gejala yang dirasakan.", "danger");
+        }
+
+        function initDashboardSession() {
+            const bypassBanner = document.getElementById('bypass-banner');
+            const userInfoEl = document.getElementById('header-user-info');
+
+            if (appState.isBypassMode) {
+                bypassBanner.classList.remove('hidden');
+                userInfoEl.textContent = "Akses Darurat Tanpa Login";
+            } else {
+                bypassBanner.classList.add('hidden');
+                userInfoEl.textContent = `Pasien: ${appState.user.name} (${appState.user.age} thn)`;
+            }
+
+            // Reset state perjalanan darurat
+            syncOnsetTimeDisplay(10, "< 15 menit");
+            appState.emergency.timestamps.recognize = getFormattedTime(0);
+            appState.emergency.painDurationChoice = "GT20";
+            appState.emergency.painSeverity = 8;
+            appState.emergency.consentGiven = false;
+            appState.emergency.arrived = false;
+            appState.user.contacts.forEach(c => c.status = "Siap Kirim");
+
+            selectPainDuration('GT20');
+            const slider = document.getElementById('pain-severity-slider');
+            if (slider) slider.value = 8;
+            updatePainSeverity(8);
+
+            appState.currentStep = 1;
+            appState.maxUnlockedStep = 1;
+            updateStepperUI();
+            switchView('view-dashboard');
+        }
+
+        function logoutToLogin() {
+            switchView('view-login');
+            showToast("Sesi ditutup. Anda kembali ke halaman login.");
+        }
+
+        function resetSessionOnly() {
+            switchView('view-login');
+        }
+
+        // =========================================================================
+        // REGISTRASI AKUN BARU & PERSONAL HEALTH PROFILE
+        // =========================================================================
+        function openRegistrationView() {
+            switchView('view-register');
+        }
+
+        function toggleOtherRiskInput(checkbox) {
+            const container = document.getElementById('risk-other-container');
+            if (!container) return;
+            if (checkbox.checked) {
+                container.classList.remove('hidden');
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        let regGpsEnabled = true;
+        function toggleGpsPermission() {
+            regGpsEnabled = !regGpsEnabled;
+            const btn = document.getElementById('btn-gps-perm');
+            if (!btn) return;
+            if (regGpsEnabled) {
+                btn.textContent = "Aktif";
+                btn.className = "px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold shadow-sm";
+            } else {
+                btn.textContent = "Nonaktif";
+                btn.className = "px-3 py-1.5 rounded-lg bg-slate-300 text-slate-700 text-[11px] font-bold";
+            }
+        }
+
+        function autofillRegistration() {
+            document.getElementById('reg-name').value = "Ratna Sari Dewi";
+            document.getElementById('reg-dob').value = "1978-08-21";
+            document.getElementById('reg-gender').value = "Perempuan";
+            document.getElementById('reg-nik').value = "3276026108780009";
+            document.getElementById('reg-phone').value = "081399887766";
+            document.getElementById('reg-pass').value = "ratna123";
+            document.getElementById('reg-history').value = "Diabetes Melitus Tipe 2 sejak 2020";
+
+            const checkboxes = document.querySelectorAll('#reg-risk-factors input[type="checkbox"]');
+            checkboxes.forEach(cb => {
+                cb.checked = (cb.value === "Diabetes" || cb.value === "Hipertensi" || cb.value === "Lainnya");
+            });
+            const otherCb = document.getElementById('risk-other-cb');
+            toggleOtherRiskInput(otherCb);
+            document.getElementById('risk-other-input').value = "Riwayat sleep apnea & stres kerja tinggi";
+
+            document.getElementById('reg-c1-name').value = "Ahmad Fauzi (Suami)";
+            document.getElementById('reg-c1-phone').value = "081211112222";
+            document.getElementById('reg-c2-name').value = "Nadia Putri (Anak)";
+            document.getElementById('reg-c2-phone').value = "081233334444";
+            document.getElementById('reg-c3-name').value = "Bambang Wijaya (Adik)";
+            document.getElementById('reg-c3-phone').value = "081255556666";
+            document.getElementById('reg-address').value = "Perumahan Pesona Khayangan Blok D No. 12, Depok";
+
+            showToast("Contoh data Personal Health Profile berhasil diisi.", "success");
+        }
+
+        function handleRegister(e) {
+            e.preventDefault();
+            const name = document.getElementById('reg-name').value.trim();
+            const dob = document.getElementById('reg-dob').value;
+            const gender = document.getElementById('reg-gender').value;
+            const nik = document.getElementById('reg-nik').value.trim() || "-";
+            const phone = document.getElementById('reg-phone').value.trim();
+            const password = document.getElementById('reg-pass').value.trim();
+            const history = document.getElementById('reg-history').value.trim() || "Tidak ada";
+            const address = document.getElementById('reg-address').value.trim();
+
+            const birthYear = dob ? new Date(dob).getFullYear() : 1980;
+            const age = Math.max(18, new Date().getFullYear() - birthYear);
+
+            const risks = [];
+            document.querySelectorAll('#reg-risk-factors input[type="checkbox"]:checked').forEach(cb => {
+                if (cb.value === "Lainnya") {
+                    const manualVal = document.getElementById('risk-other-input').value.trim();
+                    risks.push(manualVal ? `Lainnya: ${manualVal}` : "Lainnya");
+                } else {
+                    risks.push(cb.value);
+                }
+            });
+            if (risks.length === 0) risks.push("Tidak ada faktor risiko tercatat");
+
+            const newUser = {
+                name,
+                dob,
+                age,
+                gender,
+                nik,
+                phone,
+                password,
+                history,
+                risks,
+                address,
+                gpsActive: regGpsEnabled,
+                contacts: [
+                    { name: document.getElementById('reg-c1-name').value.trim(), phone: document.getElementById('reg-c1-phone').value.trim(), relation: "Serumah", status: "Siap Kirim" },
+                    { name: document.getElementById('reg-c2-name').value.trim(), phone: document.getElementById('reg-c2-phone').value.trim(), relation: "Serumah", status: "Siap Kirim" },
+                    { name: document.getElementById('reg-c3-name').value.trim(), phone: document.getElementById('reg-c3-phone').value.trim(), relation: "Kerabat", status: "Siap Kirim" }
+                ]
+            };
+
+            const accounts = getStoredAccounts();
+            const existingIdx = accounts.findIndex(a => a.phone === phone);
+            if (existingIdx > -1) {
+                accounts[existingIdx] = newUser;
+            } else {
+                accounts.push(newUser);
+            }
+            saveStoredAccounts(accounts);
+
+            document.getElementById('login-phone').value = phone;
+            document.getElementById('login-password').value = password;
+
+            appState.isBypassMode = false;
+            appState.user = JSON.parse(JSON.stringify(newUser));
+            initDashboardSession();
+            showToast("Akun & Personal Health Profile berhasil disimpan!", "success");
+        }
+
+        // =========================================================================
+        // STEPPER NAVIGATION UI (5 TAHAPAN)
+        // =========================================================================
+        function updateStepperUI() {
+            const stepColors = {
+                1: "bg-cardio-teal text-white",
+                2: "bg-amber-500 text-white",
+                3: "bg-blue-700 text-white",
+                4: "bg-cardio-red text-white",
+                5: "bg-purple-700 text-white"
+            };
+            const dotColors = {
+                1: "bg-cardio-teal",
+                2: "bg-amber-500",
+                3: "bg-blue-700",
+                4: "bg-cardio-red",
+                5: "bg-purple-700"
+            };
+
+            for (let i = 1; i <= 5; i++) {
+                const tab = document.getElementById(`tab-step-${i}`);
+                const content = document.getElementById(`step-content-${i}`);
+                if (!tab || !content) continue;
+
+                const iconBox = tab.querySelector('.step-icon-box');
+                const dot = tab.querySelector('.step-dot');
+
+                if (i === appState.currentStep) {
+                    tab.classList.remove('opacity-55');
+                    iconBox.className = `step-icon-box w-10 h-10 rounded-2xl flex items-center justify-center shadow-md scale-105 transition ${stepColors[i]}`;
+                    dot.className = `step-dot w-1.5 h-1.5 rounded-full mt-1 ${dotColors[i]}`;
+                    content.classList.remove('hidden');
+                } else if (i <= appState.maxUnlockedStep) {
+                    tab.classList.remove('opacity-55');
+                    iconBox.className = "step-icon-box w-10 h-10 rounded-2xl flex items-center justify-center bg-slate-200 text-slate-700 transition";
+                    dot.className = "step-dot w-1.5 h-1.5 rounded-full bg-slate-400 mt-1";
+                    content.classList.add('hidden');
+                } else {
+                    tab.classList.add('opacity-55');
+                    iconBox.className = "step-icon-box w-10 h-10 rounded-2xl flex items-center justify-center bg-slate-100 text-slate-400 transition";
+                    dot.className = "step-dot w-1.5 h-1.5 rounded-full bg-transparent mt-1";
+                    content.classList.add('hidden');
+                }
+            }
+        }
+
+        function goToStep(stepNum) {
+            if (stepNum > appState.maxUnlockedStep) {
+                showToast("Selesaikan tahapan sebelumnya terlebih dahulu.", "danger");
+                return;
+            }
+            appState.currentStep = stepNum;
+            updateStepperUI();
+        }
+
+        // =========================================================================
+        // STEP 1: GEJALA, ONSET GEJALA, DURASI NYERI DADA & SKALA KEPARAHAN (1-10)
+        // =========================================================================
+        function syncOnsetTimeDisplay(minutesAgo, label) {
+            const onsetStr = getFormattedTime(-minutesAgo);
+            appState.emergency.onsetMinutes = minutesAgo;
+            appState.emergency.onsetLabel = label;
+            appState.emergency.timestamps.onset = onsetStr;
+
+            const calcBadge = document.getElementById('onset-calculated-time');
+            if (calcBadge) calcBadge.textContent = `Pukul ${onsetStr}`;
+
+            const headerBadge = document.getElementById('onset-badge-header');
+            if (headerBadge) headerBadge.textContent = `Onset: ${onsetStr}`;
+        }
+
+        function selectQuickOnset(btn, label, minutesAgo) {
+            document.querySelectorAll('#onset-quick-buttons .onset-btn').forEach(b => {
+                b.className = "onset-btn py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-semibold text-center transition hover:border-slate-300";
+            });
+            btn.className = "onset-btn active py-2.5 px-2 rounded-xl border-2 border-cardio-navy bg-blue-50 text-cardio-navy text-xs font-extrabold text-center transition";
+            
+            syncOnsetTimeDisplay(minutesAgo, label);
+        }
+
+        function updatePainSeverity(val) {
+            const score = parseInt(val, 10);
+            appState.emergency.painSeverity = score;
+            const badge = document.getElementById('pain-severity-badge');
+            if (!badge) return;
+
+            if (score <= 3) {
+                badge.textContent = `${score} / 10 (Ringan)`;
+                badge.className = "text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
+            } else if (score <= 6) {
+                badge.textContent = `${score} / 10 (Sedang)`;
+                badge.className = "text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800";
+            } else {
+                badge.textContent = `${score} / 10 (Sangat Hebat)`;
+                badge.className = "text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-red-100 text-cardio-red";
+            }
+        }
+
+        function selectPainDuration(choice) {
+            appState.emergency.painDurationChoice = choice;
+            const btnLt = document.getElementById('btn-dur-lt20');
+            const btnGt = document.getElementById('btn-dur-gt20');
+
+            if (choice === 'LT20') {
+                btnLt.className = "p-3 rounded-2xl border-2 border-amber-500 bg-amber-50/80 text-left transition shadow-xs";
+                btnGt.className = "p-3 rounded-2xl border border-slate-200 bg-slate-50 text-left transition hover:border-red-300";
+            } else {
+                btnGt.className = "p-3 rounded-2xl border-2 border-cardio-red bg-red-50/70 text-left transition shadow-xs";
+                btnLt.className = "p-3 rounded-2xl border border-slate-200 bg-slate-50 text-left transition hover:border-amber-400";
+            }
+        }
+
+        function evaluateSymptomsAndDecide() {
+            const checkedBoxes = document.querySelectorAll('.symptom-cb:checked');
+            if (checkedBoxes.length === 0) {
+                showToast("Pilih minimal satu gejala yang dirasakan.", "danger");
+                return;
+            }
+
+            const selectedNames = [];
+            checkedBoxes.forEach(cb => selectedNames.push(cb.value));
+
+            appState.emergency.symptoms = selectedNames;
+            appState.emergency.timestamps.recognize = getFormattedTime(0);
+            appState.emergency.timestamps.decide = getFormattedTime(0);
+
+            // Aturan klinis: < 20 menit -> URGENT, > 20 menit -> EMERGENCY
+            const level = (appState.emergency.painDurationChoice === 'LT20') ? 'URGENT' : 'EMERGENCY';
+
+            appState.maxUnlockedStep = Math.max(appState.maxUnlockedStep, 2);
+            appState.currentStep = 2;
+            updateStepperUI();
+            renderTriageResult(level);
+        }
+
+        // =========================================================================
+        // STEP 2: REKOMENDASI URGENSI KLINIS
+        // =========================================================================
+        function renderTriageResult(level) {
+            appState.emergency.triageLevel = level;
+            const card = document.getElementById('triage-card');
+            const badge = document.getElementById('triage-badge');
+            const durPill = document.getElementById('triage-duration-pill');
+            const title = document.getElementById('triage-title');
+            const subtitle = document.getElementById('triage-subtitle');
+            const actionsList = document.getElementById('triage-actions');
+
+            durPill.textContent = appState.emergency.painDurationChoice === 'LT20' ? 'Nyeri < 20 mnt' : 'Nyeri > 20 mnt';
+
+            if (level === 'EMERGENCY') {
+                card.className = "rounded-3xl p-5 text-white shadow-lg bg-gradient-to-br from-cardio-red to-rose-800 border border-red-400";
+                badge.className = "text-[10px] font-extrabold uppercase tracking-wider bg-white text-cardio-red px-2.5 py-1 rounded-full shadow-xs";
+                badge.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i> RED FLAG ALERT';
+                title.textContent = "EMERGENCY";
+                subtitle.textContent = "Segera ke Fasilitas Kesehatan dengan Layanan Jantung / PCI!";
+                actionsList.innerHTML = `
+                    <li>Hentikan aktivitas fisik segera, duduk atau berbaring setengah duduk.</li>
+                    <li>Jangan menyetir kendaraan sendiri menuju rumah sakit.</li>
+                    <li>Segera menuju RS rujukan dengan fasilitas Cath Lab / PCI 24 Jam atau hubungi PSC 119.</li>
+                `;
+            } else if (level === 'URGENT') {
+                card.className = "rounded-3xl p-5 text-white shadow-lg bg-gradient-to-br from-amber-500 to-orange-600 border border-amber-300";
+                badge.className = "text-[10px] font-extrabold uppercase tracking-wider bg-white text-amber-800 px-2.5 py-1 rounded-full shadow-xs";
+                badge.innerHTML = '<i class="fa-solid fa-clock mr-1"></i> PERHATIAN SEGERA';
+                title.textContent = "URGENT";
+                subtitle.textContent = "Segera periksakan diri ke IGD / Fasilitas Kesehatan dalam waktu dekat.";
+                actionsList.innerHTML = `
+                    <li>Istirahatkan tubuh dan hindari beban aktivitas berat.</li>
+                    <li>Siapkan pendamping keluarga untuk mengantar ke IGD terdekat.</li>
+                    <li>Jika nyeri dada berlanjut melewati 20 menit, status meningkat menjadi EMERGENCY.</li>
+                `;
+            } else {
+                card.className = "rounded-3xl p-5 text-white shadow-lg bg-gradient-to-br from-emerald-600 to-teal-700 border border-emerald-300";
+                badge.className = "text-[10px] font-extrabold uppercase tracking-wider bg-white text-emerald-800 px-2.5 py-1 rounded-full shadow-xs";
+                badge.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> PEMANTAUAN';
+                title.textContent = "NON-URGENT";
+                subtitle.textContent = "Keluhan dapat dipantau berkala, tetap waspada perubahan gejala.";
+                actionsList.innerHTML = `
+                    <li>Istirahat di tempat yang nyaman dan pantau keluhan setiap 15 menit.</li>
+                    <li>Jadwalkan konsultasi poli jantung / dokter umum untuk evaluasi lanjutan.</li>
+                    <li>Segera akses mode darurat jika muncul nyeri dada menekan atau sesak napas.</li>
+                `;
+            }
+
+            document.getElementById('summary-symptoms').textContent = appState.emergency.symptoms.join(", ");
+            document.getElementById('summary-onset-duration').textContent = `Onset ${appState.emergency.timestamps.onset} (${appState.emergency.onsetLabel}) • Durasi nyeri ${appState.emergency.painDurationChoice === 'LT20' ? '< 20 menit' : '> 20 menit'}`;
+            const sevScore = appState.emergency.painSeverity;
+            const sevCategory = sevScore <= 3 ? 'Ringan' : (sevScore <= 6 ? 'Sedang' : 'Sangat Hebat');
+            document.getElementById('summary-pain-scale').textContent = `${sevScore} / 10 (${sevCategory})`;
+            document.getElementById('summary-risks').textContent = appState.isBypassMode
+                ? "Mode Bypass (Riwayat medis belum terisi)"
+                : appState.user.risks.join(", ");
+        }
+
+        function proceedToNavigate() {
+            appState.maxUnlockedStep = Math.max(appState.maxUnlockedStep, 3);
+            appState.currentStep = 3;
+            updateStepperUI();
+            selectHospital(appState.emergency.selectedHospitalIndex);
+        }
+
+        // =========================================================================
+        // STEP 3: PSC 119, GOOGLE MAPS & RS TERDEKAT GPS
+        // =========================================================================
+        function detectUserGpsLocation() {
+            const label = document.getElementById('gps-coord-label');
+            if (navigator.geolocation) {
+                showToast("Memperbarui koordinat GPS perangkat...");
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        appState.gps.lat = pos.coords.latitude.toFixed(4);
+                        appState.gps.lng = pos.coords.longitude.toFixed(4);
+                        if (label) label.textContent = `GPS: ${appState.gps.lat}, ${appState.gps.lng} (Aktif)`;
+                        showToast("Koordinat GPS akurat berhasil diperbarui.", "success");
+                    },
+                    () => {
+                        if (label) label.textContent = `GPS: ${appState.gps.lat}, ${appState.gps.lng} (Depok)`;
+                        showToast("Menggunakan koordinat GPS simulasi area Depok.");
+                    },
+                    { timeout: 4000 }
+                );
+            } else {
+                showToast("Koordinat GPS aktif: -6.3735, 106.8312");
+            }
+        }
+
+        function selectHospital(idx) {
+            appState.emergency.selectedHospitalIndex = idx;
+            const hosp = hospitalsData[idx];
+
+            for (let i = 0; i < hospitalsData.length; i++) {
+                const card = document.getElementById(`hosp-card-${i}`);
+                if (!card) continue;
+                if (i === idx) {
+                    card.className = "hosp-card p-3 rounded-2xl border-2 border-cardio-navy bg-blue-50/50 cursor-pointer transition shadow-xs";
+                } else {
+                    card.className = "hosp-card p-3 rounded-2xl border border-slate-200 bg-white cursor-pointer transition hover:border-slate-300";
+                }
+            }
+
+            const etaBadge = document.getElementById('map-eta-badge');
+            if (etaBadge) etaBadge.textContent = `${hosp.distance} • ETA ${hosp.eta} mnt`;
+
+            const iframe = document.getElementById('gmaps-iframe');
+            if (iframe) {
+                iframe.src = `https://maps.google.com/maps?q=${encodeURIComponent(hosp.mapQuery)}&t=&z=13&ie=UTF8&iwloc=&output=embed`;
+            }
+
+            const extLink = document.getElementById('external-gmaps-link');
+            if (extLink) {
+                extLink.href = `https://www.google.com/maps/dir/?api=1&origin=${appState.gps.lat},${appState.gps.lng}&destination=${encodeURIComponent(hosp.mapQuery)}`;
+            }
+        }
+
+        function triggerPsc119Call() {
+            const modal = document.getElementById('psc119-modal');
+            const patEl = document.getElementById('psc-telemetry-patient');
+            const triEl = document.getElementById('psc-telemetry-triage');
+            const gpsEl = document.getElementById('psc-telemetry-gps');
+
+            if (patEl) patEl.textContent = `Pasien: ${appState.user.name} (${appState.user.age} thn)`;
+            if (triEl) {
+                const durText = appState.emergency.painDurationChoice === 'LT20' ? 'Nyeri dada < 20 mnt' : 'Nyeri dada > 20 mnt';
+                triEl.textContent = `Status Triase: ${appState.emergency.triageLevel} (${durText})`;
+            }
+            if (gpsEl) gpsEl.textContent = `GPS: ${appState.gps.lat}, ${appState.gps.lng}`;
+
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closePsc119Modal() {
+            const modal = document.getElementById('psc119-modal');
+            if (modal) modal.classList.add('hidden');
+            showToast("Panggilan PSC 119 diakhiri. Data lokasi tetap siaga.");
+        }
+
+        function proceedToActivate() {
+            appState.maxUnlockedStep = Math.max(appState.maxUnlockedStep, 4);
+            appState.currentStep = 4;
+            updateStepperUI();
+            renderFamilyContacts();
+        }
+
+        // =========================================================================
+        // STEP 4: AKTIVASI JEJARING KELUARGA
+        // =========================================================================
+        function renderFamilyContacts() {
+            const container = document.getElementById('family-contacts-status');
+            const hosp = hospitalsData[appState.emergency.selectedHospitalIndex];
+            const previewEl = document.getElementById('emergency-msg-preview');
+
+            if (previewEl) {
+                previewEl.textContent = `"[DARURAT SIGAP JANTUNG] ${appState.user.name} mengalami gejala serangan jantung (Status: ${appState.emergency.triageLevel}). Sedang menuju ${hosp.shortName} (ETA ${hosp.eta} mnt). Lacak GPS: https://maps.google.com/?q=${appState.gps.lat},${appState.gps.lng}"`;
+            }
+
+            if (!container) return;
+            container.innerHTML = appState.user.contacts.map((c, i) => {
+                const isSent = appState.emergency.consentGiven;
+                return `
+                    <div class="flex items-center justify-between p-2.5 rounded-xl border ${isSent ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-50 border-slate-200'}">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-full ${isSent ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'} flex items-center justify-center text-xs font-bold">
+                                ${i + 1}
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-slate-800">${c.name}</p>
+                                <p class="text-[10px] text-slate-500">${c.relation} • ${c.phone}</p>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isSent ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">
+                            ${isSent ? 'Terkirim ✓' : 'Menunggu'}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleFamilyConsent() {
+            appState.emergency.consentGiven = true;
+            appState.emergency.timestamps.activate = getFormattedTime(0);
+
+            const btn = document.getElementById('consent-toggle-btn');
+            const badge = document.getElementById('notif-overall-badge');
+
+            if (btn) {
+                btn.textContent = "Terkirim ✓";
+                btn.className = "px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm shrink-0";
+            }
+            if (badge) {
+                badge.textContent = "3 Kontak Terhubung";
+                badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
+            }
+
+            renderFamilyContacts();
+            showToast("Notifikasi darurat & tautan GPS terkirim ke 3 kontak keluarga!", "success");
+        }
+
+        function confirmDeparture() {
+            if (!appState.emergency.consentGiven) {
+                toggleFamilyConsent();
+            }
+            appState.emergency.timestamps.depart = getFormattedTime(0);
+            appState.maxUnlockedStep = Math.max(appState.maxUnlockedStep, 5);
+            appState.currentStep = 5;
+            updateStepperUI();
+            renderArrivalAndTimeline();
+        }
+
+        // =========================================================================
+        // STEP 5: TIBA, TIMELINE & PREHOSPITAL DELAY ANALYSIS
+        // =========================================================================
+        function renderArrivalAndTimeline() {
+            const hosp = hospitalsData[appState.emergency.selectedHospitalIndex];
+            document.getElementById('arrive-hosp-name').textContent = hosp.name;
+            document.getElementById('transit-eta-pill').textContent = appState.emergency.arrived ? "Tiba di IGD" : `ETA ${hosp.eta} mnt`;
+
+            const ts = appState.emergency.timestamps;
+            const durText = appState.emergency.painDurationChoice === 'LT20' ? 'Durasi nyeri < 20 mnt' : 'Durasi nyeri > 20 mnt';
+            const events = [
+                { label: "Onset Gejala Awal", time: ts.onset, color: "bg-cardio-red", desc: `${appState.emergency.symptoms[0] || "Keluhan jantung"} (${appState.emergency.onsetLabel})` },
+                { label: "Recognize (Input Gejala)", time: ts.recognize, color: "bg-amber-500", desc: `${durText} • Skala Nyeri ${appState.emergency.painSeverity}/10` },
+                { label: "Decide (Evaluasi Urgensi)", time: ts.decide, color: "bg-slate-600", desc: `Status: ${appState.emergency.triageLevel}` },
+                { label: "Activate (Notifikasi Keluarga)", time: ts.activate, color: "bg-cardio-teal", desc: "3 Kontak Darurat & GPS Terkirim" },
+                { label: "Berangkat ke Fasilitas", time: ts.depart, color: "bg-blue-600", desc: `Menuju ${hosp.name}` },
+                { label: "Tiba di Fasilitas Kesehatan", time: appState.emergency.arrived ? ts.arrive : `Est. +${hosp.eta} mnt`, color: appState.emergency.arrived ? "bg-purple-600" : "bg-slate-300", desc: appState.emergency.arrived ? "Serah terima ke dokter IGD / PCI" : "Dalam perjalanan..." }
+            ];
+
+            const listEl = document.getElementById('journey-timeline-list');
+            if (listEl) {
+                listEl.innerHTML = events.map(ev => `
+                    <div class="relative flex items-start justify-between gap-2">
+                        <div class="flex items-start gap-2.5">
+                            <span class="w-3.5 h-3.5 rounded-full ${ev.color} border-2 border-white shadow-xs mt-0.5 -ml-[16px] shrink-0"></span>
+                            <div>
+                                <p class="text-xs font-bold text-slate-800">${ev.label}</p>
+                                <p class="text-[10px] text-slate-500">${ev.desc}</p>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-mono font-bold text-cardio-navy bg-slate-100 px-2 py-0.5 rounded shrink-0">${ev.time}</span>
+                    </div>
+                `).join('');
+            }
+
+            // Kalkulasi Prehospital Delay Analysis
+            const recogDelay = appState.emergency.onsetMinutes;
+            const decActDelay = 3;
+            const transDelay = hosp.eta;
+            const totalDelay = recogDelay + decActDelay + transDelay;
+
+            document.getElementById('dur-recognition').textContent = `${recogDelay} mnt`;
+            document.getElementById('dur-decision').textContent = `${decActDelay} mnt`;
+            document.getElementById('dur-transport').textContent = `${transDelay} mnt`;
+            document.getElementById('total-prehospital-time').textContent = `${totalDelay} Menit`;
+
+            const ratingBadge = document.getElementById('delay-rating-badge');
+            const insightEl = document.getElementById('delay-insight-text');
+
+            if (totalDelay <= 45) {
+                ratingBadge.textContent = "Golden Period Terjaga";
+                ratingBadge.className = "text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.5 rounded-full";
+                insightEl.textContent = `Total waktu prehospital ${totalDelay} menit berada dalam target Golden Period (< 60 menit). Alur pengenalan gejala hingga transportasi berlangsung cepat menuju fasilitas siap PCI.`;
+            } else {
+                ratingBadge.textContent = "Perlu Percepatan Onset";
+                ratingBadge.className = "text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded-full";
+                insightEl.textContent = `Titik keterlambatan utama berada pada Recognition Delay (${recogDelay} menit sebelum input gejala). Disarankan segera membuka aplikasi saat gejala nyeri dada pertama kali muncul.`;
+            }
+        }
+
+        function markArrivedAtHospital() {
+            const hosp = hospitalsData[appState.emergency.selectedHospitalIndex];
+            appState.emergency.arrived = true;
+            appState.emergency.timestamps.arrive = getFormattedTime(hosp.eta);
+
+            const pulseEl = document.getElementById('transit-pulse');
+            const labelEl = document.getElementById('transit-label');
+            const barEl = document.getElementById('transit-progress-bar');
+            const btnEl = document.getElementById('btn-mark-arrived');
+
+            if (pulseEl) pulseEl.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+            if (labelEl) {
+                labelEl.textContent = "Pasien Telah Tiba di IGD";
+                labelEl.className = "text-xs font-bold uppercase tracking-wider text-emerald-300";
+            }
+            if (barEl) barEl.className = "bg-emerald-400 h-full w-full transition-all duration-700";
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.className = "w-full bg-white/15 text-emerald-300 font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-2 cursor-default";
+                btnEl.innerHTML = '<i class="fa-solid fa-circle-check"></i><span>Tercatat Tiba di Fasilitas Kesehatan</span>';
+            }
+
+            renderArrivalAndTimeline();
+            showToast("Kedatangan tercatat! Silakan simpan hasil journey ke riwayat.", "success");
+        }
+
+        // =========================================================================
+        // PENYIMPANAN DATA LOKAL (RIWAYAT JOURNEY & AKUN)
+        // =========================================================================
+        function saveCurrentJourneyToStorage() {
+            const hosp = hospitalsData[appState.emergency.selectedHospitalIndex];
+            const totalDelay = appState.emergency.onsetMinutes + 3 + hosp.eta;
+
+            const record = {
+                id: `JRN-${Date.now().toString().slice(-6)}`,
+                date: new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }),
+                patientName: appState.isBypassMode ? "Pasien Darurat (Bypass)" : appState.user.name,
+                triageLevel: appState.emergency.triageLevel,
+                symptoms: [...appState.emergency.symptoms],
+                painScale: appState.emergency.painSeverity,
+                hospital: hosp.name,
+                totalDelayMinutes: totalDelay,
+                status: appState.emergency.arrived ? "Tiba di IGD" : "Dalam Perjalanan",
+                timestamps: { ...appState.emergency.timestamps }
+            };
+
+            const journeys = getStoredJourneys();
+            journeys.unshift(record);
+            saveStoredJourneys(journeys);
+
+            const saveBtn = document.getElementById('btn-save-journey');
+            if (saveBtn) {
+                saveBtn.innerHTML = '<i class="fa-solid fa-check"></i><span>Tersimpan di Riwayat Lokal</span>';
+                saveBtn.className = "w-full bg-emerald-500 text-slate-950 font-extrabold py-2.5 rounded-xl text-xs shadow-md flex items-center justify-center gap-2";
+            }
+
+            showToast("Data Emergency Journey Timeline berhasil disimpan secara lokal!", "success");
+        }
+
+        function openProfileModal() {
+            const modal = document.getElementById('profile-modal');
+            const body = document.getElementById('modal-profile-body');
+            const u = appState.user;
+
+            if (body) {
+                body.innerHTML = `
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                        <p class="font-bold text-cardio-navy text-sm">${u.name}</p>
+                        <p>Usia / Gender: <strong>${u.age} thn • ${u.gender}</strong></p>
+                        <p>No. HP (ID): <strong>${u.phone}</strong></p>
+                        <p>NIK: <strong>${u.nik}</strong></p>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-red-50/60 border border-red-200 space-y-1">
+                        <p class="font-bold text-cardio-red">Riwayat Kesehatan & Faktor Risiko:</p>
+                        <p>${u.history}</p>
+                        <p class="text-[11px] font-semibold text-slate-700">Faktor Risiko: ${u.risks.join(", ")}</p>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-1">
+                        <p class="font-bold text-cardio-navy">Kontak Darurat Terdaftar:</p>
+                        ${u.contacts.map((c, idx) => `<p>${idx + 1}. <strong>${c.name}</strong> (${c.relation}) - ${c.phone}</p>`).join('')}
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                        <p class="font-bold text-slate-700">Alamat Domisili:</p>
+                        <p>${u.address}</p>
+                    </div>
+                `;
+            }
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeProfileModal() {
+            const modal = document.getElementById('profile-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function openStorageModal() {
+            const modal = document.getElementById('storage-modal');
+            if (modal) modal.classList.remove('hidden');
+            switchStorageTab(appState.storageTab);
+        }
+
+        function closeStorageModal() {
+            const modal = document.getElementById('storage-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function switchStorageTab(tabName) {
+            appState.storageTab = tabName;
+            const tabJ = document.getElementById('tab-store-journeys');
+            const tabA = document.getElementById('tab-store-accounts');
+            const body = document.getElementById('storage-modal-body');
+
+            if (tabName === 'journeys') {
+                tabJ.className = "py-1.5 rounded-lg bg-white text-cardio-navy shadow-xs";
+                tabA.className = "py-1.5 rounded-lg text-slate-500";
+                const journeys = getStoredJourneys();
+
+                if (journeys.length === 0) {
+                    body.innerHTML = `
+                        <div class="text-center py-8 text-slate-400 space-y-1.5">
+                            <i class="fa-solid fa-folder-open text-2xl"></i>
+                            <p class="font-semibold text-slate-600">Belum ada riwayat Emergency Journey tersimpan.</p>
+                            <p class="text-[11px]">Selesaikan simulasi hingga Tahap 5 lalu tekan tombol Simpan.</p>
+                        </div>
+                    `;
+                } else {
+                    body.innerHTML = journeys.map(j => `
+                        <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="font-mono font-bold text-[10px] text-slate-500">${j.id} • ${j.date}</span>
+                                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${j.triageLevel === 'EMERGENCY' ? 'bg-red-100 text-cardio-red' : 'bg-amber-100 text-amber-800'}">${j.triageLevel}</span>
+                            </div>
+                            <p class="font-bold text-cardio-navy">${j.patientName}</p>
+                            <p class="text-[11px] text-slate-600">RS Tujuan: <strong>${j.hospital}</strong></p>
+                            <p class="text-[11px] text-slate-600">Total Prehospital Delay: <strong>${j.totalDelayMinutes} menit</strong> (${j.status})</p>
+                            <p class="text-[10px] text-slate-500 font-mono">Onset ${j.timestamps.onset} → Tiba ${j.timestamps.arrive}</p>
+                        </div>
+                    `).join('');
+                }
+            } else {
+                tabA.className = "py-1.5 rounded-lg bg-white text-cardio-navy shadow-xs";
+                tabJ.className = "py-1.5 rounded-lg text-slate-500";
+                const accounts = getStoredAccounts();
+
+                body.innerHTML = accounts.map(acc => `
+                    <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-cardio-navy">${acc.name}</span>
+                            <span class="text-[10px] font-mono bg-blue-100 text-cardio-navy px-2 py-0.5 rounded">${acc.phone}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-600">${acc.gender}, ${acc.age} thn • ${acc.history}</p>
+                        <p class="text-[10px] text-slate-500">Faktor Risiko: ${acc.risks.join(", ")}</p>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function clearAllSavedData() {
+            saveStoredJourneys([]);
+            switchStorageTab(appState.storageTab);
+            showToast("Seluruh riwayat perjalanan darurat berhasil dihapus.");
+        }
+
+        // Inisialisasi aplikasi saat halaman selesai dimuat
+        window.onload = function () {
+            updatePhoneClock();
+            setInterval(updatePhoneClock, 15000);
+            getStoredAccounts();
+            syncOnsetTimeDisplay(10, "< 15 menit");
+            updatePainSeverity(8);
+
+            // Registrasi Service Worker untuk PWA
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(() => console.log('PWA Service Worker SIGAP Jantung aktif.'))
+                    .catch((err) => console.warn('Gagal mendaftarkan Service Worker:', err));
+            }
+        };
+    </script>
+</body>
+</html>
